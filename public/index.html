@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DDGit · 本地 Git 工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="navigation" aria-label="工作台导航">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">⌘</span><strong>DDGit</strong></div>
+      <span class="divider"></span>
+      <div class="project-group">
+        <select id="projects" aria-label="切换项目" aria-describedby="project-path" disabled><option>选择项目</option></select>
+        <p id="project-path" hidden></p>
+      </div>
+      <button id="add" class="button">＋ 添加项目</button>
+      <div class="controls" id="controls" hidden>
+        <div class="branch-control" id="branch-control">
+          <button id="branches" type="button" class="button branch-trigger" aria-label="切换分支" aria-expanded="false" aria-controls="branch-options">
+            <span aria-hidden="true">⑂</span><span id="branch-name">—</span><span aria-hidden="true">▾</span>
+          </button>
+          <div id="branch-options" class="branch-options" hidden>
+            <label class="search branch-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="branch-filter" type="search" autocomplete="off" placeholder="筛选分支…" aria-label="筛选分支" aria-controls="branch-results">
+            </label>
+            <div id="branch-results" class="branch-results" role="group" aria-label="本地分支"></div>
+          </div>
+        </div>
+        <button id="refresh" class="button icon-button" title="刷新" aria-label="刷新">↻</button>
+        <button id="remove" class="button quiet">移除项目</button>
+      </div>
+      <span class="local"><i></i>本地工作台</span>
+    </nav>
+  </header>
+  <main>
+    <div id="notice" role="status" hidden></div>
+    <section class="workspace" id="workspace" aria-label="仓库浏览器">
+      <aside class="sidebar" id="sidebar">
+        <div class="tabs" aria-label="文件列表视图">
+          <button id="all" type="button" aria-pressed="true">文件 <span id="file-count">0</span></button>
+          <button id="changed" type="button" aria-pressed="false">改动 <span id="change-count">0</span></button>
+        </div>
+        <label class="search"><span aria-hidden="true">⌕</span><input id="filter" type="search" placeholder="搜索文件…" aria-label="搜索文件" disabled></label>
+        <div id="files" class="file-list"></div>
+      </aside>
+      <div id="sidebar-resizer" class="sidebar-resizer" role="separator" tabindex="0"
+        aria-label="调整文件列表宽度" aria-orientation="vertical" aria-controls="sidebar"
+        aria-valuemin="180" aria-valuenow="300"></div>
+      <section class="editor" aria-label="文件查看器">
+        <div class="editor-bar">
+          <span id="file-title">文件查看器</span>
+          <div class="view-switch" id="view-switch" aria-label="文件查看方式" hidden>
+            <button id="content-tab" aria-pressed="true">内容</button>
+            <button id="diff-tab" aria-pressed="false">差异</button>
+          </div>
+        </div>
+        <div id="viewer" class="viewer"></div>
+      </section>
+    </section>
+  </main>
+  <dialog id="project-dialog">
+    <form id="project-form">
+      <div class="dialog-header"><h2>添加 Git 项目</h2><button type="button" id="cancel" class="button icon-button" aria-label="关闭">×</button></div>
+      <p>输入本机上已有的 Git 仓库目录。</p>
+      <label class="path-label" for="directory">仓库路径</label>
+      <input id="directory" class="path-input" type="text" placeholder="C:\workspace\my-project" required autocomplete="off">
+      <p id="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit" id="save-project" class="button primary">添加项目</button>
+        <button type="submit" id="trust-project" class="button primary" hidden>信任并添加</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

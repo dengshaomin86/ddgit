@@ -1,0 +1,8 @@
+{
+  "name": "ddgit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "本地 Git 项目管理工具",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}
