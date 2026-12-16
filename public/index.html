@@ -26,22 +26,7 @@
             <div id="project-results" class="branch-results" role="group" aria-label="本地项目"></div>
           </div>
         </div>
-        <div id="project-actions" class="project-actions" hidden>
-          <button id="terminal" type="button" class="button icon-button" title="打开命令行" aria-label="打开命令行">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <path d="m7 9 3 3-3 3m6 0h4" />
-            </svg>
-          </button>
-          <button id="refresh" type="button" class="button icon-button" title="刷新" aria-label="刷新">↻</button>
-          <button id="remove" type="button" class="button icon-button quiet" title="移除项目" aria-label="移除项目">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v6m4-6v6" />
-            </svg>
-          </button>
-        </div>
       </div>
-      <button id="add" class="button">＋ 添加项目</button>
       <div class="controls" id="controls" hidden>
         <div class="branch-control" id="branch-control">
           <button id="branches" type="button" class="button branch-trigger" aria-label="切换分支" aria-expanded="false" aria-controls="branch-options">
@@ -55,7 +40,32 @@
             <div id="branch-results" class="branch-results" role="group" aria-label="本地分支"></div>
           </div>
         </div>
-        <span id="branch-sync" class="branch-sync" hidden></span>
+      </div>
+      <div class="navigation-actions">
+        <button id="add" type="button" class="button icon-button" title="添加项目" aria-label="添加项目">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        <div id="project-actions" class="project-actions" hidden>
+          <button id="open-folder" type="button" class="button icon-button" title="在文件夹中查看" aria-label="在文件夹中查看">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+          </button>
+          <button id="terminal" type="button" class="button icon-button" title="打开命令行" aria-label="打开命令行">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m7 9 3 3-3 3m6 0h4" />
+            </svg>
+          </button>
+          <button id="refresh" type="button" class="button icon-button" title="刷新" aria-label="刷新">↻</button>
+          <button id="remove" type="button" class="button icon-button remove-button" title="移除项目" aria-label="移除项目">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v6m4-6v6" />
+            </svg>
+          </button>
+        </div>
       </div>
       <span class="local"><i></i>本地工作台</span>
     </nav>
@@ -67,8 +77,16 @@
         <div class="tabs" aria-label="文件列表视图">
           <button id="all" type="button" aria-pressed="true">文件 <span id="file-count">0</span></button>
           <button id="changed" type="button" aria-pressed="false">改动 <span id="change-count">0</span></button>
+          <span id="branch-sync" class="branch-sync" role="status" hidden>
+            <span id="sync-unavailable">无可用上游</span>
+            <span id="sync-counts" hidden>↓ <span id="sync-behind"></span>  ↑ <span id="sync-ahead"></span></span>
+          </span>
         </div>
         <label class="search"><span aria-hidden="true">⌕</span><input id="filter" type="search" placeholder="搜索文件…" aria-label="搜索文件" disabled></label>
+        <form id="commit-form" class="commit-form" hidden>
+          <textarea id="commit-message" rows="2" maxlength="3000" placeholder="提交说明（Ctrl+Enter 提交）" aria-label="提交说明" required></textarea>
+          <button id="commit" type="submit" class="button primary">✓ 提交暂存内容</button>
+        </form>
         <div id="files" class="file-list"></div>
       </aside>
       <div id="sidebar-resizer" class="sidebar-resizer" role="separator" tabindex="0"

@@ -58,7 +58,7 @@ async function git({ root: cwd, trusted }, args, { allowDifference = false } = {
 
 let projects;
 let projectWrite = Promise.resolve();
-const switching = new Set();
+const writingRepositories = new Set();
 
 function changeProjects(update) {
   const operation = projectWrite.then(async () => {
@@ -226,6 +226,21 @@ async function openTerminal(project) {
   return { opened: true };
 }
 
+async function openFolder(project) {
+  if (process.platform !== 'win32') throw new RequestError(501, '打开本地目录目前仅支持 Windows。');
+  try {
+    const directory = await fs.stat(project.root);
+    if (!directory.isDirectory()) throw new Error('Project directory unavailable');
+    const explorer = path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe');
+    const child = spawn(explorer, [project.root], { detached: true, stdio: 'ignore' });
+    await once(child, 'spawn');
+    child.unref();
+  } catch {
+    throw new RequestError(409, '无法打开项目目录，请检查目录是否可用。');
+  }
+  return { opened: true };
+}
+
 async function api(request, url) {
   const { method } = request;
   if (url.pathname === '/api/projects') {
@@ -255,7 +270,7 @@ async function api(request, url) {
       return project;
     }
   }
-  const match = /^\/api\/projects\/([\w-]+)(?:\/(state|branches|file|diff|switch|terminal))?$/.exec(url.pathname);
+  const match = /^\/api\/projects\/([\w-]+)(?:\/(state|branches|file|diff|switch|terminal|folder|stage|commit))?$/.exec(url.pathname);
   if (!match) throw new RequestError(404, '接口不存在。');
   const [, id, action] = match;
   const project = projects.find(item => item.id === id);
@@ -271,17 +286,36 @@ async function api(request, url) {
     if (action === 'diff') return differences(project, url.searchParams.get('path'));
   }
   if (method === 'POST' && action === 'terminal') return openTerminal(project);
-  if (method === 'POST' && action === 'switch') {
-    const { branch } = await readBody(request);
-    if (typeof branch !== 'string' || !branch || branch.startsWith('-')) throw new RequestError(400, '分支名称无效。');
-    if (switching.has(project.root)) throw new RequestError(409, '项目正在切换分支。');
-    switching.add(project.root);
+  if (method === 'POST' && action === 'folder') return openFolder(project);
+  if (method === 'POST' && ['switch', 'stage', 'commit'].includes(action)) {
+    const body = await readBody(request);
+    if (writingRepositories.has(project.root)) throw new RequestError(409, '项目正在执行另一项 Git 操作。');
+    writingRepositories.add(project.root);
     try {
-      await git(project, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]);
-      await git(project, ['switch', '--no-guess', '--', branch]);
-      return repository(project);
+      if (action === 'switch') {
+        const { branch } = body;
+        if (typeof branch !== 'string' || !branch || branch.startsWith('-')) throw new RequestError(400, '分支名称无效。');
+        await git(project, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]);
+        await git(project, ['switch', '--no-guess', '--', branch]);
+      } else if (action === 'stage') {
+        const { file, all } = body;
+        if (all === true && file === undefined) {
+          await git(project, ['add', '-A', '--']);
+        } else {
+          if (typeof file !== 'string' || file.includes('\0')) throw new RequestError(400, '请选择要暂存的文件。');
+          relativeFile(project.root, file);
+          await git(project, ['add', '--', file]);
+        }
+      } else {
+        const { message } = body;
+        if (typeof message !== 'string' || !message.trim() || message.includes('\0')) {
+          throw new RequestError(400, '请输入有效的提交说明。');
+        }
+        await git(project, ['commit', '--cleanup=whitespace', '-m', message]);
+      }
+      return await repository(project);
     } finally {
-      switching.delete(project.root);
+      writingRepositories.delete(project.root);
     }
   }
   throw new RequestError(405, '请求方法不受支持。');

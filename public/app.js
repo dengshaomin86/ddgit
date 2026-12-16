@@ -5,9 +5,11 @@ const ui = Object.fromEntries([
   'projects', 'project-actions', 'add', 'controls', 'branches', 'refresh', 'remove', 'notice', 'all', 'changed', 'filter',
   'files', 'viewer', 'project-dialog', 'project-form', 'cancel', 'directory', 'form-error',
   'project-info', 'project-name', 'project-path', 'project-options', 'project-filter', 'project-results',
-  'remove-dialog', 'remove-name', 'remove-path', 'confirm-remove', 'terminal',
+  'remove-dialog', 'remove-name', 'remove-path', 'confirm-remove', 'terminal', 'open-folder',
   'branch-control', 'branch-name', 'branch-options', 'branch-filter', 'branch-results', 'branch-sync',
+  'sync-unavailable', 'sync-counts', 'sync-behind', 'sync-ahead',
   'file-count', 'change-count', 'file-title', 'view-switch',
+  'commit-form', 'commit-message', 'commit',
   'content-tab', 'diff-tab', 'save-project', 'trust-project', 'workspace', 'sidebar-resizer',
 ].map(id => [id, byId(id)]));
 
@@ -165,19 +167,30 @@ function renderHeader() {
   const sync = state?.sync;
   const syncStatus = ui['branch-sync'];
   syncStatus.hidden = !state?.branch || !state?.revision;
-  syncStatus.textContent = sync ? `↓ ${sync.behind}  ↑ ${sync.ahead}` : '无可用上游';
+  ui['sync-unavailable'].hidden = Boolean(sync);
+  ui['sync-counts'].hidden = !sync;
+  for (const direction of ['behind', 'ahead']) {
+    const count = sync?.[direction] ?? 0;
+    const counter = ui[`sync-${direction}`];
+    counter.textContent = count;
+    counter.classList.toggle('sync-pending', count > 0);
+  }
   syncStatus.title = sync
     ? `未拉取 ${sync.behind} 个，未推送 ${sync.ahead} 个（基于本地的上游记录）`
     : '当前分支没有可比较的上游记录';
   syncStatus.setAttribute('aria-label', syncStatus.title);
   ui.refresh.disabled = busy;
   ui.terminal.disabled = busy;
+  ui['open-folder'].disabled = busy;
   ui.remove.disabled = busy;
   ui.add.disabled = busy;
   ui.projects.disabled = busy || !projects.length;
   ui.filter.disabled = !state;
   ui['file-count'].textContent = state?.files.length || 0;
   ui['change-count'].textContent = state?.changes.length || 0;
+  ui['commit-message'].readOnly = busy;
+  updateCommitButton();
+  for (const button of ui.files.querySelectorAll('.stage-button')) button.disabled = busy;
 }
 
 function closeBranches() {
@@ -303,18 +316,78 @@ function renderTree(files, changes) {
   return tree;
 }
 
+function isUnmerged({ index, worktree }) {
+  return index === 'U' || worktree === 'U' || ['AA', 'DD'].includes(index + worktree);
+}
+
+function isStaged(change) {
+  return change.index !== ' ' && change.index !== '?' && !isUnmerged(change);
+}
+
+function isUnstaged(change) {
+  return change.worktree !== ' ' || isUnmerged(change);
+}
+
+function updateCommitButton() {
+  ui.commit.disabled = busy || !ui['commit-message'].value.trim() || !state?.changes.some(isStaged);
+}
+
+function stageButton(label, body) {
+  const button = element('button', 'button stage-button', '+');
+  button.type = 'button';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.disabled = busy;
+  button.addEventListener('click', () => projectOperation(async current => {
+    applyState(await api(`/${current.id}/stage`, 'POST', body));
+  }));
+  return button;
+}
+
+function renderChangeGroups(changes, filter) {
+  const fragment = document.createDocumentFragment();
+  const groups = [
+    { title: '已暂存', files: changes.filter(isStaged), canStage: false },
+    { title: '未暂存', files: changes.filter(isUnstaged), canStage: true },
+  ];
+  for (const { title, files, canStage } of groups) {
+    if (!files.length) continue;
+    const heading = element('div', 'change-heading');
+    heading.append(element('h3', '', title), element('span', '', String(files.length)));
+    if (canStage) heading.append(stageButton('暂存全部改动', { all: true }));
+    fragment.append(heading);
+    const visible = files.filter(change => change.file.toLowerCase().includes(filter));
+    if (!visible.length) fragment.append(element('p', 'message', '此组没有匹配的文件'));
+    for (const change of visible) {
+      const row = element('div', 'change-row');
+      const label = change.file.split('/').pop();
+      row.append(fileRow(change.file, label, canStage
+        ? { index: ' ', worktree: change.worktree }
+        : { index: change.index, worktree: ' ' }));
+      if (canStage) row.append(stageButton(`暂存 ${change.file}`, { file: change.file }));
+      fragment.append(row);
+    }
+  }
+  ui.files.replaceChildren(fragment);
+}
+
 function renderFiles() {
   ui.all.setAttribute('aria-pressed', String(listMode === 'all'));
   ui.changed.setAttribute('aria-pressed', String(listMode === 'changed'));
   const filter = ui.filter.value.trim().toLowerCase();
+  ui['commit-form'].hidden = listMode !== 'changed' || !state;
+  if (listMode === 'changed' && state) {
+    if (state.changes.length) renderChangeGroups(state.changes, filter);
+    else ui.files.replaceChildren(element('p', 'message', '工作区干净'));
+    return;
+  }
   const changes = new Map(state?.changes.map(item => [item.file, item]));
-  const paths = listMode === 'all' ? state?.files : Array.from(changes.keys());
-  const files = (paths || []).filter(file => file.toLowerCase().includes(filter));
+  const files = (state?.files || []).filter(file => file.toLowerCase().includes(filter));
   if (!files.length) {
     const reason = !project ? '添加项目后即可浏览文件' : !state ? '暂无仓库数据'
-      : filter ? '没有匹配的文件' : listMode === 'changed' ? '工作区干净' : '仓库中没有文件';
+      : filter ? '没有匹配的文件' : '仓库中没有文件';
     ui.files.replaceChildren(element('p', 'message', reason));
-  } else if (listMode === 'all' && !filter) {
+  } else if (!filter) {
     ui.files.replaceChildren(renderTree(files, changes));
   } else {
     const rows = document.createDocumentFragment();
@@ -432,6 +505,7 @@ function chooseProject(id) {
   selectedFile = undefined;
   folders.clear();
   ui.filter.value = '';
+  ui['commit-message'].value = '';
   showNotice();
   applyState(undefined);
   return loadProject();
@@ -476,6 +550,7 @@ ui['project-info'].addEventListener('keydown', event => {
 });
 ui.refresh.addEventListener('click', () => projectOperation(loadProject));
 ui.terminal.addEventListener('click', () => projectOperation(current => api(`/${current.id}/terminal`, 'POST')));
+ui['open-folder'].addEventListener('click', () => projectOperation(current => api(`/${current.id}/folder`, 'POST')));
 ui.remove.addEventListener('click', () => {
   if (busy || !project) return;
   ui['remove-name'].textContent = project.name;
@@ -523,6 +598,23 @@ document.addEventListener('pointerdown', event => {
 ui.all.addEventListener('click', () => { listMode = 'all'; renderFiles(); });
 ui.changed.addEventListener('click', () => { listMode = 'changed'; renderFiles(); });
 ui.filter.addEventListener('input', renderFiles);
+ui['commit-message'].addEventListener('input', updateCommitButton);
+ui['commit-message'].addEventListener('keydown', event => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing && !ui.commit.disabled) {
+    event.preventDefault();
+    ui['commit-form'].requestSubmit();
+  }
+});
+ui['commit-form'].addEventListener('submit', event => {
+  event.preventDefault();
+  if (ui.commit.disabled) return;
+  const message = ui['commit-message'].value;
+  return projectOperation(async current => {
+    const updated = await api(`/${current.id}/commit`, 'POST', { message });
+    ui['commit-message'].value = '';
+    applyState(updated);
+  });
+});
 ui['content-tab'].addEventListener('click', () => selectFile(selectedFile, 'content'));
 ui['diff-tab'].addEventListener('click', () => selectFile(selectedFile, 'diff'));
 ui.directory.addEventListener('input', () => setProjectError());
