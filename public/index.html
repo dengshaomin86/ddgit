@@ -13,8 +13,33 @@
       <div class="brand"><span class="brand-icon" aria-hidden="true">⌘</span><strong>DDGit</strong></div>
       <span class="divider"></span>
       <div class="project-group">
-        <select id="projects" aria-label="切换项目" aria-describedby="project-path" disabled><option>选择项目</option></select>
-        <p id="project-path" hidden></p>
+        <div class="project-info" id="project-info">
+          <button id="projects" type="button" aria-label="切换项目" aria-describedby="project-path" aria-expanded="false" aria-controls="project-options" disabled>
+            <span id="project-name">选择项目</span><span aria-hidden="true">▾</span>
+          </button>
+          <p id="project-path" hidden></p>
+          <div id="project-options" class="project-options" hidden>
+            <label class="search branch-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="project-filter" type="search" autocomplete="off" placeholder="筛选项目…" aria-label="按项目名或路径筛选" aria-controls="project-results">
+            </label>
+            <div id="project-results" class="branch-results" role="group" aria-label="本地项目"></div>
+          </div>
+        </div>
+        <div id="project-actions" class="project-actions" hidden>
+          <button id="terminal" type="button" class="button icon-button" title="打开命令行" aria-label="打开命令行">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m7 9 3 3-3 3m6 0h4" />
+            </svg>
+          </button>
+          <button id="refresh" type="button" class="button icon-button" title="刷新" aria-label="刷新">↻</button>
+          <button id="remove" type="button" class="button icon-button quiet" title="移除项目" aria-label="移除项目">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v6m4-6v6" />
+            </svg>
+          </button>
+        </div>
       </div>
       <button id="add" class="button">＋ 添加项目</button>
       <div class="controls" id="controls" hidden>
@@ -30,8 +55,6 @@
             <div id="branch-results" class="branch-results" role="group" aria-label="本地分支"></div>
           </div>
         </div>
-        <button id="refresh" class="button icon-button" title="刷新" aria-label="刷新">↻</button>
-        <button id="remove" class="button quiet">移除项目</button>
       </div>
       <span class="local"><i></i>本地工作台</span>
     </nav>
@@ -72,6 +95,17 @@
       <div class="dialog-actions">
         <button type="submit" id="save-project" class="button primary">添加项目</button>
         <button type="submit" id="trust-project" class="button primary" hidden>信任并添加</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-description">
+    <form method="dialog">
+      <div class="dialog-header"><h2 id="remove-title">移除项目？</h2></div>
+      <p><strong id="remove-name"></strong><br><span id="remove-path"></span></p>
+      <p id="remove-description">此操作只会将项目从 DDGit 列表移除。</p>
+      <div class="dialog-actions">
+        <button type="submit" class="button" autofocus>取消</button>
+        <button type="button" id="confirm-remove" class="button danger">确认移除</button>
       </div>
     </form>
   </dialog>

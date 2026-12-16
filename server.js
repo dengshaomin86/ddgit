@@ -3,7 +3,8 @@
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
+const { once } = require('node:events');
 const { promisify } = require('node:util');
 const { randomUUID } = require('node:crypto');
 
@@ -198,6 +199,22 @@ async function readBody(request) {
   throw new RequestError(400, '请求内容无效。');
 }
 
+async function openTerminal(project) {
+  if (process.platform !== 'win32') throw new RequestError(501, '打开命令行窗口目前仅支持 Windows。');
+  const cmd = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+  try {
+    // Keep the repository path out of the command string. The new window inherits cwd.
+    const launcher = spawn(cmd, ['/d', '/c', 'start "" "%SystemRoot%\\System32\\cmd.exe" /d'], {
+      cwd: project.root, stdio: 'ignore', windowsHide: true, timeout: 5000, windowsVerbatimArguments: true,
+    });
+    const [code] = await once(launcher, 'exit');
+    if (code !== 0) throw new Error('Terminal launcher failed');
+  } catch {
+    throw new RequestError(409, '无法在项目目录打开命令行窗口，请检查目录是否可用。');
+  }
+  return { opened: true };
+}
+
 async function api(request, url) {
   const { method } = request;
   if (url.pathname === '/api/projects') {
@@ -227,7 +244,7 @@ async function api(request, url) {
       return project;
     }
   }
-  const match = /^\/api\/projects\/([\w-]+)(?:\/(state|branches|file|diff|switch))?$/.exec(url.pathname);
+  const match = /^\/api\/projects\/([\w-]+)(?:\/(state|branches|file|diff|switch|terminal))?$/.exec(url.pathname);
   if (!match) throw new RequestError(404, '接口不存在。');
   const [, id, action] = match;
   const project = projects.find(item => item.id === id);
@@ -242,6 +259,7 @@ async function api(request, url) {
     if (action === 'file') return preview(project, url.searchParams.get('path'));
     if (action === 'diff') return differences(project, url.searchParams.get('path'));
   }
+  if (method === 'POST' && action === 'terminal') return openTerminal(project);
   if (method === 'POST' && action === 'switch') {
     const { branch } = await readBody(request);
     if (typeof branch !== 'string' || !branch || branch.startsWith('-')) throw new RequestError(400, '分支名称无效。');

@@ -2,9 +2,11 @@
 
 const byId = id => document.getElementById(id);
 const ui = Object.fromEntries([
-  'projects', 'add', 'controls', 'branches', 'refresh', 'remove', 'notice', 'all', 'changed', 'filter',
+  'projects', 'project-actions', 'add', 'controls', 'branches', 'refresh', 'remove', 'notice', 'all', 'changed', 'filter',
   'files', 'viewer', 'project-dialog', 'project-form', 'cancel', 'directory', 'form-error',
-  'project-path', 'branch-control', 'branch-name', 'branch-options', 'branch-filter', 'branch-results',
+  'project-info', 'project-name', 'project-path', 'project-options', 'project-filter', 'project-results',
+  'remove-dialog', 'remove-name', 'remove-path', 'confirm-remove', 'terminal',
+  'branch-control', 'branch-name', 'branch-options', 'branch-filter', 'branch-results',
   'file-count', 'change-count', 'file-title', 'view-switch',
   'content-tab', 'diff-tab', 'save-project', 'trust-project', 'workspace', 'sidebar-resizer',
 ].map(id => [id, byId(id)]));
@@ -107,28 +109,61 @@ function setProjectError(error) {
   ui['save-project'].hidden = needsTrust;
 }
 
-function renderProjects() {
-  const placeholder = new Option('选择项目', '');
-  placeholder.disabled = true;
-  ui.projects.replaceChildren(placeholder, ...projects.map(item => {
-    const option = new Option(item.name, item.id);
-    option.title = item.root;
-    return option;
-  }));
-  ui.projects.value = project?.id || '';
-  ui.projects.disabled = busy || !projects.length;
+function closeProjects() {
+  ui['project-options'].hidden = true;
+  ui.projects.setAttribute('aria-expanded', 'false');
+}
+
+function renderProjectOptions() {
+  const query = ui['project-filter'].value.trim().toLowerCase().replaceAll('\\', '/');
+  const results = ui['project-results'];
+  const options = document.createDocumentFragment();
+  for (const { id, name, root } of projects) {
+    if (!name.toLowerCase().includes(query) && !root.toLowerCase().replaceAll('\\', '/').includes(query)) continue;
+    const option = element('button', 'project-option');
+    option.type = 'button';
+    option.title = root;
+    option.setAttribute('aria-current', String(id === project?.id));
+    option.append(element('span', '', name), element('span', '', root));
+    option.addEventListener('click', () => {
+      if (id === project?.id) closeProjects();
+      else void chooseProject(id);
+      ui.projects.focus();
+    });
+    options.append(option);
+  }
+  if (!options.childElementCount) {
+    const feedback = element('p', 'branch-feedback', '没有匹配的项目');
+    feedback.setAttribute('role', 'status');
+    options.append(feedback);
+  }
+  results.replaceChildren(options);
+  results.scrollTop = 0;
+}
+
+function openProjects() {
+  if (ui.projects.disabled) return;
+  closeBranches();
+  ui['project-filter'].value = '';
+  ui['project-options'].hidden = false;
+  ui.projects.setAttribute('aria-expanded', 'true');
+  renderProjectOptions();
+  ui['project-filter'].focus({ preventScroll: true });
 }
 
 function renderHeader() {
+  ui['project-name'].textContent = project?.name || '选择项目';
   ui['project-path'].textContent = project?.root || '';
   ui['project-path'].title = project?.root || '';
   ui['project-path'].hidden = !project;
+  ui['project-actions'].hidden = !project;
   ui.controls.hidden = !project;
   const branchName = state?.branch || (state?.revision ? '游离 HEAD' : '—');
   ui['branch-name'].textContent = branchName;
   ui.branches.title = branchName;
   ui.branches.disabled = busy || !project;
   ui.refresh.disabled = busy;
+  ui.terminal.disabled = busy;
   ui.remove.disabled = busy;
   ui.add.disabled = busy;
   ui.projects.disabled = busy || !projects.length;
@@ -192,6 +227,7 @@ function renderBranchOptions() {
 
 async function openBranches() {
   if (busy || !project) return;
+  closeProjects();
   const request = ++branchRequest;
   branchList = undefined;
   ui['branch-filter'].value = '';
@@ -380,6 +416,7 @@ async function loadProject() {
 
 function chooseProject(id) {
   projectRequest++;
+  closeProjects();
   closeBranches();
   project = projects.find(item => item.id === id);
   if (project) localStorage.setItem('ddgit-project', project.id);
@@ -388,7 +425,6 @@ function chooseProject(id) {
   folders.clear();
   ui.filter.value = '';
   showNotice();
-  renderProjects();
   applyState(undefined);
   return loadProject();
 }
@@ -396,6 +432,7 @@ function chooseProject(id) {
 async function projectOperation(operation) {
   if (busy || !project) return;
   busy = true;
+  closeProjects();
   closeBranches();
   projectRequest++;
   showNotice();
@@ -413,13 +450,39 @@ async function projectOperation(operation) {
 
 ui.add.addEventListener('click', showDialog);
 ui.cancel.addEventListener('click', () => ui['project-dialog'].close());
-ui.projects.addEventListener('change', () => chooseProject(ui.projects.value));
+ui.projects.addEventListener('click', () => {
+  if (ui['project-options'].hidden) openProjects();
+  else closeProjects();
+});
+ui['project-filter'].addEventListener('input', renderProjectOptions);
+ui['project-info'].addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !ui['project-options'].hidden) {
+    closeProjects();
+    ui.projects.focus();
+    event.preventDefault();
+  }
+  if (event.key === 'ArrowDown' && event.target === ui.projects && ui['project-options'].hidden) {
+    openProjects();
+    event.preventDefault();
+  }
+});
 ui.refresh.addEventListener('click', () => projectOperation(loadProject));
-ui.remove.addEventListener('click', () => projectOperation(async current => {
-  await api(`/${current.id}`, 'DELETE');
-  projects = projects.filter(item => item.id !== current.id);
-  await chooseProject(projects[0]?.id);
-}));
+ui.terminal.addEventListener('click', () => projectOperation(current => api(`/${current.id}/terminal`, 'POST')));
+ui.remove.addEventListener('click', () => {
+  if (busy || !project) return;
+  ui['remove-name'].textContent = project.name;
+  ui['remove-path'].textContent = project.root;
+  ui['remove-dialog'].showModal();
+});
+ui['confirm-remove'].addEventListener('click', () => {
+  if (!ui['remove-dialog'].open) return;
+  ui['remove-dialog'].close();
+  return projectOperation(async current => {
+    await api(`/${current.id}`, 'DELETE');
+    projects = projects.filter(item => item.id !== current.id);
+    await chooseProject(projects[0]?.id);
+  });
+});
 ui.branches.addEventListener('click', () => {
   if (ui['branch-options'].hidden) void openBranches();
   else closeBranches();
@@ -446,6 +509,7 @@ ui['branch-control'].addEventListener('keydown', event => {
   options[next]?.focus();
 });
 document.addEventListener('pointerdown', event => {
+  if (!ui['project-options'].hidden && !ui['project-info'].contains(event.target)) closeProjects();
   if (!ui['branch-options'].hidden && !ui['branch-control'].contains(event.target)) closeBranches();
 });
 ui.all.addEventListener('click', () => { listMode = 'all'; renderFiles(); });
