@@ -61,6 +61,7 @@ main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .controls { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .branch-control { position: relative; min-width: 0; }
 .branch-trigger { display: flex; align-items: center; gap: 8px; max-width: 100%; color: var(--accent); }
+.branch-sync { flex-shrink: 0; color: var(--muted); font: 12px var(--mono), sans-serif; white-space: pre; }
 #branch-name { max-width: min(215px, 24vw); color: var(--text); font-family: var(--mono); }
 #branch-name, .branch-label, .branch-author, .branch-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .branch-options, .project-options {

@@ -109,6 +109,18 @@ async function repository(project) {
     git(project, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--ignore-submodules=none']),
     git(project, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']),
   ]);
+  const branchName = branch.trim();
+  const [revision, commitSubject = ''] = commit.trimEnd().split('\0');
+  let sync = null;
+  if (branchName && revision) {
+    try {
+      const counts = await git(project, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}', '--']);
+      const [ahead, behind] = counts.trim().split(/\s+/).map(Number);
+      sync = { ahead, behind };
+    } catch (error) {
+      if (error.status !== 409 || error.code) throw error;
+    }
+  }
   const changes = new Map();
   for (const record of splitNull(status)) {
     const file = record.slice(3);
@@ -117,9 +129,8 @@ async function repository(project) {
       file, index: previous?.index || record[0], worktree: record[1],
     });
   }
-  const [revision, commitSubject = ''] = commit.trimEnd().split('\0');
   return {
-    branch: branch.trim(), revision, commitSubject, branches: refs.trim().split(/\r?\n/).filter(Boolean),
+    branch: branchName, revision, commitSubject, sync, branches: refs.trim().split(/\r?\n/).filter(Boolean),
     changes: Array.from(changes.values()), files: Array.from(new Set(splitNull(files))).sort(),
   };
 }

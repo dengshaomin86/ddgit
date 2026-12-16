@@ -6,7 +6,7 @@ const ui = Object.fromEntries([
   'files', 'viewer', 'project-dialog', 'project-form', 'cancel', 'directory', 'form-error',
   'project-info', 'project-name', 'project-path', 'project-options', 'project-filter', 'project-results',
   'remove-dialog', 'remove-name', 'remove-path', 'confirm-remove', 'terminal',
-  'branch-control', 'branch-name', 'branch-options', 'branch-filter', 'branch-results',
+  'branch-control', 'branch-name', 'branch-options', 'branch-filter', 'branch-results', 'branch-sync',
   'file-count', 'change-count', 'file-title', 'view-switch',
   'content-tab', 'diff-tab', 'save-project', 'trust-project', 'workspace', 'sidebar-resizer',
 ].map(id => [id, byId(id)]));
@@ -162,6 +162,14 @@ function renderHeader() {
   ui['branch-name'].textContent = branchName;
   ui.branches.title = branchName;
   ui.branches.disabled = busy || !project;
+  const sync = state?.sync;
+  const syncStatus = ui['branch-sync'];
+  syncStatus.hidden = !state?.branch || !state?.revision;
+  syncStatus.textContent = sync ? `↓ ${sync.behind}  ↑ ${sync.ahead}` : '无可用上游';
+  syncStatus.title = sync
+    ? `未拉取 ${sync.behind} 个，未推送 ${sync.ahead} 个（基于本地的上游记录）`
+    : '当前分支没有可比较的上游记录';
+  syncStatus.setAttribute('aria-label', syncStatus.title);
   ui.refresh.disabled = busy;
   ui.terminal.disabled = busy;
   ui.remove.disabled = busy;
