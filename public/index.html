@@ -48,6 +48,11 @@
           </svg>
         </button>
         <div id="project-actions" class="project-actions" hidden>
+          <a id="open-remote" class="button icon-button" target="_blank" rel="noopener noreferrer" title="打开远端仓库" aria-label="打开远端仓库" hidden>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 5h6v6m0-6-9 9m7-2v6a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h6" />
+            </svg>
+          </a>
           <button id="open-folder" type="button" class="button icon-button" title="在文件夹中查看" aria-label="在文件夹中查看">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -77,10 +82,17 @@
         <div class="tabs" aria-label="文件列表视图">
           <button id="all" type="button" aria-pressed="true">文件 <span id="file-count">0</span></button>
           <button id="changed" type="button" aria-pressed="false">改动 <span id="change-count">0</span></button>
-          <span id="branch-sync" class="branch-sync" role="status" hidden>
-            <span id="sync-unavailable">无可用上游</span>
-            <span id="sync-counts" hidden>↓ <span id="sync-behind"></span>  ↑ <span id="sync-ahead"></span></span>
-          </span>
+          <div class="sync-controls">
+            <span id="branch-sync" class="branch-sync" role="status" hidden>
+              <span id="sync-unavailable">无可用上游</span>
+              <span id="sync-counts" hidden>↓ <span id="sync-behind"></span> ↑ <span id="sync-ahead"></span></span>
+            </span>
+            <button id="sync-changes" type="button" class="button sync-button" title="同步改动" aria-label="同步改动" hidden>
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 7v4h-4M4 17v-4h4M5 9a8 8 0 0 1 13-3l2 5M4 13l2 5a8 8 0 0 0 13-3" />
+              </svg>
+            </button>
+          </div>
         </div>
         <label class="search"><span aria-hidden="true">⌕</span><input id="filter" type="search" placeholder="搜索文件…" aria-label="搜索文件" disabled></label>
         <form id="commit-form" class="commit-form" hidden>
@@ -91,7 +103,7 @@
       </aside>
       <div id="sidebar-resizer" class="sidebar-resizer" role="separator" tabindex="0"
         aria-label="调整文件列表宽度" aria-orientation="vertical" aria-controls="sidebar"
-        aria-valuemin="180" aria-valuenow="300"></div>
+        aria-valuemin="230" aria-valuenow="300"></div>
       <section class="editor" aria-label="文件查看器">
         <div class="editor-bar">
           <span id="file-title">文件查看器</span>

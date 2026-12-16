@@ -40,6 +40,7 @@ input:focus, select:focus { outline: none; }
 .project-info { position: relative; }
 .project-actions { flex-shrink: 0; }
 .navigation-actions .icon-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+#open-remote { color: inherit; }
 #projects {
   display: flex; align-items: center; gap: 7px; background: none; border: 0; padding: 0;
   min-width: 0; max-width: min(230px, 24vw); font-weight: 650;
@@ -115,8 +116,12 @@ main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .tabs button { padding: 0 3px; border-bottom: 2px solid transparent; }
 .tabs button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .tabs button span { color: var(--accent); background: #29243e; border-radius: 5px; padding: 2px 5px; margin-left: 4px; font: 11px var(--mono); }
-.branch-sync { align-self: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font: 11px/16px var(--mono), sans-serif; white-space: pre; }
+.sync-controls { display: flex; align-items: center; align-self: center; justify-content: end; gap: 6px; min-width: 0; margin-left: auto; }
+.branch-sync { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font: 11px/16px var(--mono), sans-serif; white-space: nowrap; }
 .sync-pending { color: #ffd27f; font-weight: 700; }
+.tabs .sync-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 1px solid #343a50; background: #1c2030; }
+.sync-button[aria-busy="true"] svg { animation: branch-spin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sync-button[aria-busy="true"] svg { animation: none; } }
 .editor-bar { padding: 0 16px; align-items: center; justify-content: space-between; gap: 8px; }
 #file-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono), sans-serif; color: var(--muted); }
 .view-switch { display: flex; gap: 2px; padding: 3px; border-radius: 6px; background: #10131c; flex-shrink: 0; }

@@ -30,7 +30,7 @@ class RequestError extends Error {
 
 const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
 
-async function git({ root: cwd, trusted }, args, { allowDifference = false } = {}) {
+async function git({ root: cwd, trusted }, args, { allowDifference = false, timeout = 20000 } = {}) {
   const safeDirectory = process.platform === 'win32' ? cwd.replaceAll('\\', '/') : cwd;
   const trustOption = trusted && !safeDirectory.endsWith('/*') ? ['-c', `safe.directory=${safeDirectory}`] : [];
   try {
@@ -38,7 +38,7 @@ async function git({ root: cwd, trusted }, args, { allowDifference = false } = {
       '--no-pager', '--literal-pathspecs', '-c', 'core.quotePath=false',
       '-c', `core.hooksPath=${path.join(__dirname, 'package.json')}`, ...trustOption, ...args,
     ], {
-      cwd, windowsHide: true, maxBuffer: maxOutput, timeout: 20000,
+      cwd, windowsHide: true, maxBuffer: maxOutput, timeout,
       env: { ...gitEnv, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' },
     });
     return result.stdout;
@@ -114,13 +114,12 @@ async function repository(project) {
   let sync = null;
   if (branchName && revision) {
     try {
-      const counts = await git(project, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}', '--']);
-      const [ahead, behind] = counts.trim().split(/\s+/).map(Number);
-      sync = { ahead, behind };
+      sync = await countCommits(project, 'HEAD', '@{upstream}');
     } catch (error) {
       if (error.status !== 409 || error.code) throw error;
     }
   }
+  const remoteUrl = await repositoryWebUrl(project, branchName);
   const changes = new Map();
   for (const record of splitNull(status)) {
     const file = record.slice(3);
@@ -130,9 +129,72 @@ async function repository(project) {
     });
   }
   return {
-    branch: branchName, revision, commitSubject, sync, branches: refs.trim().split(/\r?\n/).filter(Boolean),
+    branch: branchName, revision, commitSubject, sync, remoteUrl, branches: refs.trim().split(/\r?\n/).filter(Boolean),
     changes: Array.from(changes.values()), files: Array.from(new Set(splitNull(files))).sort(),
   };
+}
+
+function webUrlFromRemote(remoteUrl) {
+  const scp = /^(?:[^@\s/:]+@)?(\[[\da-f:]+\]|[\w.-]{2,}):([^\\\s].*)$/i.exec(remoteUrl);
+  try {
+    const url = new URL(scp && !remoteUrl.includes('://') ? `ssh://${scp[1]}/${scp[2].replace(/^\/+/, '')}` : remoteUrl);
+    const web = ['http:', 'https:'].includes(url.protocol);
+    if (!web && !['ssh:', 'git:'].includes(url.protocol)) return null;
+    const pathname = url.pathname.replace(/\/+$/, '').replace(/\.git$/i, '');
+    if (!url.hostname || !pathname || pathname === '/') return null;
+    const link = new URL(web ? url.origin : `https://${url.hostname}`);
+    link.pathname = pathname;
+    return link.href;
+  } catch {
+    return null;
+  }
+}
+
+async function repositoryWebUrl(project, branch) {
+  const remoteNames = (await git(project, ['remote'])).trim().split(/\r?\n/).filter(Boolean);
+  if (!remoteNames.length) return null;
+  const branchRemote = branch ? (await git(project, ['config', '--get', `branch.${branch}.remote`],
+    { allowDifference: true })).trim() : '';
+  const preferred = [branchRemote, 'origin', ...remoteNames];
+  for (const remote of new Set(preferred)) {
+    if (!remoteNames.includes(remote)) continue;
+    const rawUrl = (await git(project, ['remote', 'get-url', '--', remote])).trim();
+    const url = webUrlFromRemote(rawUrl);
+    if (url) return url;
+  }
+  return null;
+}
+
+async function countCommits(project, local, upstream) {
+  const counts = await git(project, ['rev-list', '--left-right', '--count', `${local}...${upstream}`, '--']);
+  const [ahead, behind] = counts.trim().split(/\s+/).map(Number);
+  return { ahead, behind };
+}
+
+async function syncBranch(project, expectedBranch) {
+  const branch = (await git(project, ['branch', '--show-current'])).trim();
+  if (!branch || branch !== expectedBranch) throw new RequestError(409, '当前分支已变化，请刷新后重试。');
+  const local = `refs/heads/${branch}`;
+  const refs = await git(project, [
+    'for-each-ref', '--count=1', '--format=%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)', local,
+  ]);
+  const [remote, remoteRef, tracking] = refs.trimEnd().split('\0');
+  if (!remote || remote === '.' || !remoteRef?.startsWith('refs/heads/') || !tracking?.startsWith('refs/remotes/')) {
+    throw new RequestError(409, '当前分支没有配置可同步的远端上游。');
+  }
+  const network = { timeout: 60000 };
+  await git(project, ['fetch', '--no-tags', '--no-recurse-submodules', '--refmap=', '--', remote, `+${remoteRef}:${tracking}`], network);
+  const current = (await git(project, ['branch', '--show-current'])).trim();
+  if (current !== branch) throw new RequestError(409, '同步期间当前分支已变化，请刷新后重试。');
+  const { ahead, behind } = await countCommits(project, local, tracking);
+  if (ahead && behind) throw new RequestError(409, '本地和远端分支已分叉，请处理分叉后再同步。');
+  if (behind) await git(project, ['merge', '--ff-only', '--no-autostash', '--', tracking]);
+  if (ahead) {
+    await git(project, [
+      '-c', `remote.${remote}.mirror=false`, 'push', '--no-follow-tags', '--recurse-submodules=no', '--',
+      remote, `${local}:${remoteRef}`,
+    ], network);
+  }
 }
 
 function relativeFile(root, file) {
@@ -270,7 +332,7 @@ async function api(request, url) {
       return project;
     }
   }
-  const match = /^\/api\/projects\/([\w-]+)(?:\/(state|branches|file|diff|switch|terminal|folder|stage|commit))?$/.exec(url.pathname);
+  const match = /^\/api\/projects\/([\w-]+)(?:\/(state|branches|file|diff|switch|terminal|folder|stage|commit|sync))?$/.exec(url.pathname);
   if (!match) throw new RequestError(404, '接口不存在。');
   const [, id, action] = match;
   const project = projects.find(item => item.id === id);
@@ -287,7 +349,7 @@ async function api(request, url) {
   }
   if (method === 'POST' && action === 'terminal') return openTerminal(project);
   if (method === 'POST' && action === 'folder') return openFolder(project);
-  if (method === 'POST' && ['switch', 'stage', 'commit'].includes(action)) {
+  if (method === 'POST' && ['switch', 'stage', 'commit', 'sync'].includes(action)) {
     const body = await readBody(request);
     if (writingRepositories.has(project.root)) throw new RequestError(409, '项目正在执行另一项 Git 操作。');
     writingRepositories.add(project.root);
@@ -306,6 +368,8 @@ async function api(request, url) {
           relativeFile(project.root, file);
           await git(project, ['add', '--', file]);
         }
+      } else if (action === 'sync') {
+        await syncBranch(project, body.branch);
       } else {
         const { message } = body;
         if (typeof message !== 'string' || !message.trim() || message.includes('\0')) {

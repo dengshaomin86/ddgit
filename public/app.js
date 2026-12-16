@@ -5,9 +5,9 @@ const ui = Object.fromEntries([
   'projects', 'project-actions', 'add', 'controls', 'branches', 'refresh', 'remove', 'notice', 'all', 'changed', 'filter',
   'files', 'viewer', 'project-dialog', 'project-form', 'cancel', 'directory', 'form-error',
   'project-info', 'project-name', 'project-path', 'project-options', 'project-filter', 'project-results',
-  'remove-dialog', 'remove-name', 'remove-path', 'confirm-remove', 'terminal', 'open-folder',
+  'remove-dialog', 'remove-name', 'remove-path', 'confirm-remove', 'terminal', 'open-folder', 'open-remote',
   'branch-control', 'branch-name', 'branch-options', 'branch-filter', 'branch-results', 'branch-sync',
-  'sync-unavailable', 'sync-counts', 'sync-behind', 'sync-ahead',
+  'sync-unavailable', 'sync-counts', 'sync-behind', 'sync-ahead', 'sync-changes',
   'file-count', 'change-count', 'file-title', 'view-switch',
   'commit-form', 'commit-message', 'commit',
   'content-tab', 'diff-tab', 'save-project', 'trust-project', 'workspace', 'sidebar-resizer',
@@ -27,7 +27,7 @@ let branchList;
 const folders = new Map();
 
 function enableSidebarResize(workspace, handle) {
-  const minimumWidth = 180;
+  const minimumWidth = 230;
   const minimumEditorWidth = 240;
   let preferredWidth = 300;
   let currentWidth = preferredWidth;
@@ -159,6 +159,10 @@ function renderHeader() {
   ui['project-path'].title = project?.root || '';
   ui['project-path'].hidden = !project;
   ui['project-actions'].hidden = !project;
+  const remoteLink = ui['open-remote'];
+  remoteLink.hidden = !state?.remoteUrl;
+  if (state?.remoteUrl) remoteLink.href = state.remoteUrl;
+  else remoteLink.removeAttribute('href');
   ui.controls.hidden = !project;
   const branchName = state?.branch || (state?.revision ? '游离 HEAD' : '—');
   ui['branch-name'].textContent = branchName;
@@ -167,6 +171,8 @@ function renderHeader() {
   const sync = state?.sync;
   const syncStatus = ui['branch-sync'];
   syncStatus.hidden = !state?.branch || !state?.revision;
+  ui['sync-changes'].hidden = syncStatus.hidden;
+  ui['sync-changes'].disabled = busy;
   ui['sync-unavailable'].hidden = Boolean(sync);
   ui['sync-counts'].hidden = !sync;
   for (const direction of ['behind', 'ahead']) {
@@ -549,6 +555,19 @@ ui['project-info'].addEventListener('keydown', event => {
   }
 });
 ui.refresh.addEventListener('click', () => projectOperation(loadProject));
+ui['sync-changes'].addEventListener('click', async () => {
+  const button = ui['sync-changes'];
+  if (busy || !state?.branch) return;
+  const branch = state.branch;
+  button.setAttribute('aria-busy', 'true');
+  button.title = '正在同步…';
+  try {
+    await projectOperation(async current => applyState(await api(`/${current.id}/sync`, 'POST', { branch })));
+  } finally {
+    button.setAttribute('aria-busy', 'false');
+    button.title = '同步改动';
+  }
+});
 ui.terminal.addEventListener('click', () => projectOperation(current => api(`/${current.id}/terminal`, 'POST')));
 ui['open-folder'].addEventListener('click', () => projectOperation(current => api(`/${current.id}/folder`, 'POST')));
 ui.remove.addEventListener('click', () => {
