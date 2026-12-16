@@ -98,16 +98,41 @@ async function branchOptions(project) {
   return { branch, branches };
 }
 
+function isBrowsablePath(file) {
+  return !/(^|\/)node_modules\//i.test(file);
+}
+
+async function browseFiles(root, prefix = '') {
+  const entries = await fs.readdir(path.join(root, prefix), { withFileTypes: true }).catch(error => {
+    if (prefix && ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code)) return [];
+    throw error;
+  });
+  const files = [];
+  for (const entry of entries) {
+    if (/^\.git[. ]*$/i.test(entry.name)) continue;
+    const file = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      if (isBrowsablePath(`${file}/`)) {
+        for (const child of await browseFiles(root, file)) files.push(child);
+      }
+    } else if (entry.isFile() || entry.isSymbolicLink()) {
+      files.push(file);
+    }
+  }
+  return files;
+}
+
 async function repository(project) {
-  const [branch, commit, refs, status, files] = await Promise.all([
+  const [branch, commit, refs, status, files, untrackedFiles] = await Promise.all([
     git(project, ['branch', '--show-current']),
     git(project, ['log', '-1', '--no-notes', '--no-show-signature', '--encoding=UTF-8', '--format=%h%x00%s', 'HEAD', '--']).catch(error => {
       if (error.status !== 409 || error.code) throw error;
       return '';
     }),
     git(project, ['for-each-ref', '--sort=refname', '--format=%(refname:short)', 'refs/heads/']),
-    git(project, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--ignore-submodules=none']),
-    git(project, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']),
+    git(project, ['status', '--porcelain=v1', '-z', '--untracked-files=no', '--no-renames', '--ignore-submodules=none']),
+    browseFiles(project.root),
+    git(project, ['ls-files', '-z', '--others', '--exclude-standard', '--exclude=node_modules/']),
   ]);
   const branchName = branch.trim();
   const [revision, commitSubject = ''] = commit.trimEnd().split('\0');
@@ -128,9 +153,14 @@ async function repository(project) {
       file, index: previous?.index || record[0], worktree: record[1],
     });
   }
+  for (const file of splitNull(untrackedFiles).filter(isBrowsablePath)) {
+    const previous = changes.get(file);
+    changes.set(file, { file, index: previous?.index || '?', worktree: '?' });
+  }
   return {
     branch: branchName, revision, commitSubject, sync, remoteUrl, branches: refs.trim().split(/\r?\n/).filter(Boolean),
-    changes: Array.from(changes.values()), files: Array.from(new Set(splitNull(files))).sort(),
+    changes: Array.from(changes.values()),
+    files: files.sort(),
   };
 }
 
