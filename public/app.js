@@ -2,10 +2,10 @@
 
 const byId = id => document.getElementById(id);
 const ui = Object.fromEntries([
-  'projects', 'project-actions', 'add', 'controls', 'branches', 'refresh', 'remove', 'notice', 'all', 'changed', 'filter',
+  'projects', 'project-actions', 'add', 'controls', 'branches', 'refresh', 'notice', 'all', 'changed', 'filter',
   'files', 'viewer', 'project-dialog', 'project-form', 'cancel', 'directory', 'form-error',
   'project-info', 'project-name', 'project-path', 'project-options', 'project-filter', 'project-results',
-  'remove-dialog', 'remove-name', 'remove-path', 'confirm-remove', 'terminal', 'open-folder', 'open-remote',
+  'remove-project-button', 'remove-dialog', 'remove-name', 'remove-path', 'confirm-remove', 'terminal', 'open-folder', 'open-remote',
   'branch-control', 'branch-name', 'branch-options', 'branch-filter', 'branch-results', 'branch-sync',
   'sync-unavailable', 'sync-counts', 'sync-behind', 'sync-ahead', 'sync-changes',
   'file-count', 'change-count', 'file-title', 'view-switch',
@@ -15,6 +15,7 @@ const ui = Object.fromEntries([
 
 let projects = [];
 let project;
+let projectToRemove;
 let state;
 let selectedFile;
 let listMode = 'all';
@@ -132,10 +133,22 @@ function renderProjectOptions() {
       else void chooseProject(id);
       ui.projects.focus();
     });
-    options.append(option);
+    const remove = ui['remove-project-button'].content.firstElementChild.cloneNode(true);
+    remove.setAttribute('aria-label', `移除项目 ${name}`);
+    remove.addEventListener('click', event => {
+      event.stopPropagation();
+      if (busy) return;
+      projectToRemove = id;
+      ui['remove-name'].textContent = name;
+      ui['remove-path'].textContent = root;
+      ui['remove-dialog'].showModal();
+    });
+    const row = element('div', 'project-option-row');
+    row.append(option, remove);
+    options.append(row);
   }
   if (!options.childElementCount) {
-    const feedback = element('p', 'branch-feedback', '没有匹配的项目');
+    const feedback = element('p', 'branch-feedback', projects.length ? '没有匹配的项目' : '暂无项目');
     feedback.setAttribute('role', 'status');
     options.append(feedback);
   }
@@ -188,9 +201,8 @@ function renderHeader() {
   ui.refresh.disabled = busy;
   ui.terminal.disabled = busy;
   ui['open-folder'].disabled = busy;
-  ui.remove.disabled = busy;
   ui.add.disabled = busy;
-  ui.projects.disabled = busy || !projects.length;
+  ui.projects.disabled = busy;
   ui.filter.disabled = !state;
   ui['file-count'].textContent = state?.files.length || 0;
   ui['change-count'].textContent = state?.changes.length || 0;
@@ -570,19 +582,14 @@ ui['sync-changes'].addEventListener('click', async () => {
 });
 ui.terminal.addEventListener('click', () => projectOperation(current => api(`/${current.id}/terminal`, 'POST')));
 ui['open-folder'].addEventListener('click', () => projectOperation(current => api(`/${current.id}/folder`, 'POST')));
-ui.remove.addEventListener('click', () => {
-  if (busy || !project) return;
-  ui['remove-name'].textContent = project.name;
-  ui['remove-path'].textContent = project.root;
-  ui['remove-dialog'].showModal();
-});
 ui['confirm-remove'].addEventListener('click', () => {
   if (!ui['remove-dialog'].open) return;
+  const id = projectToRemove;
   ui['remove-dialog'].close();
   return projectOperation(async current => {
-    await api(`/${current.id}`, 'DELETE');
-    projects = projects.filter(item => item.id !== current.id);
-    await chooseProject(projects[0]?.id);
+    await api(`/${id}`, 'DELETE');
+    projects = projects.filter(item => item.id !== id);
+    if (current.id === id) await chooseProject(projects[0]?.id);
   });
 });
 ui.branches.addEventListener('click', () => {

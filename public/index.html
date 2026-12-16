@@ -19,10 +19,17 @@
           </button>
           <p id="project-path" hidden></p>
           <div id="project-options" class="project-options" hidden>
-            <label class="search branch-search">
-              <span aria-hidden="true">⌕</span>
-              <input id="project-filter" type="search" autocomplete="off" placeholder="筛选项目…" aria-label="按项目名或路径筛选" aria-controls="project-results">
-            </label>
+            <div class="project-search-bar">
+              <label class="search">
+                <span aria-hidden="true">⌕</span>
+                <input id="project-filter" type="search" autocomplete="off" placeholder="筛选项目…" aria-label="按项目名或路径筛选" aria-controls="project-results">
+              </label>
+              <button id="add" type="button" class="button icon-button" title="添加项目" aria-label="添加项目">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+            </div>
             <div id="project-results" class="branch-results" role="group" aria-label="本地项目"></div>
           </div>
         </div>
@@ -42,11 +49,6 @@
         </div>
       </div>
       <div class="navigation-actions">
-        <button id="add" type="button" class="button icon-button" title="添加项目" aria-label="添加项目">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
         <div id="project-actions" class="project-actions" hidden>
           <a id="open-remote" class="button icon-button" target="_blank" rel="noopener noreferrer" title="打开远端仓库" aria-label="打开远端仓库" hidden>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -65,11 +67,6 @@
             </svg>
           </button>
           <button id="refresh" type="button" class="button icon-button" title="刷新" aria-label="刷新">↻</button>
-          <button id="remove" type="button" class="button icon-button remove-button" title="移除项目" aria-label="移除项目">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v6m4-6v6" />
-            </svg>
-          </button>
         </div>
       </div>
       <span class="local"><i></i>本地工作台</span>
@@ -129,6 +126,13 @@
       </div>
     </form>
   </dialog>
+  <template id="remove-project-button">
+    <button type="button" class="icon-button remove-button" title="移除项目">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v6m4-6v6" />
+      </svg>
+    </button>
+  </template>
   <dialog id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-description">
     <form method="dialog">
       <div class="dialog-header"><h2 id="remove-title">移除项目？</h2></div>
