@@ -205,7 +205,9 @@ function renderHeader() {
   ui.projects.disabled = busy;
   ui.filter.disabled = !state;
   ui['file-count'].textContent = state?.files.length || 0;
-  ui['change-count'].textContent = state?.changes.length || 0;
+  const changeCount = state?.changes.length || 0;
+  ui['change-count'].textContent = changeCount;
+  ui.changed.classList.toggle('has-changes', changeCount > 0);
   ui['commit-message'].readOnly = busy;
   updateCommitButton();
   for (const button of ui.files.querySelectorAll('.stage-button')) button.disabled = busy;
@@ -230,26 +232,38 @@ function branchFeedback(message, loading = false) {
   ui['branch-results'].replaceChildren(feedback);
 }
 
+const branchTimeFormat = new Intl.DateTimeFormat('sv-SE', {
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
 function renderBranchOptions() {
   if (!branchList) return;
   const { branch, branches } = branchList;
   const results = ui['branch-results'];
   const query = ui['branch-filter'].value.trim().toLowerCase();
-  const matching = branches.filter(option => Object.values(option).some(value => value.toLowerCase().includes(query)));
+  const matching = branches.map(option => {
+    const timestamp = Date.parse(option.commitTime);
+    return { ...option, timeLabel: Number.isFinite(timestamp) ? branchTimeFormat.format(timestamp) : '' };
+  }).filter(option => Object.values(option).some(value => String(value ?? '').toLowerCase().includes(query)));
   if (!matching.length) {
     branchFeedback(query ? '没有匹配的分支' : '没有本地分支');
     return;
   }
   const options = document.createDocumentFragment();
-  for (const { name, revision, author, commitSubject } of matching) {
+  for (const { name, revision, author, commitSubject, commitTime, timeLabel } of matching) {
     const option = element('button', 'branch-option');
     option.type = 'button';
     option.setAttribute('aria-current', String(name === branch));
-    option.title = [name, revision, author, commitSubject].filter(Boolean).join(' · ');
+    option.title = [name, revision, author, commitSubject, timeLabel].filter(Boolean).join(' · ');
     option.append(element('span', 'branch-label', name),
       element('span', 'branch-sha', revision),
       element('span', 'branch-author', author),
       element('span', 'branch-subject', commitSubject));
+    if (timeLabel) {
+      const time = element('time', 'branch-time', timeLabel);
+      time.dateTime = commitTime;
+      option.append(time);
+    }
     option.addEventListener('click', async () => {
       closeBranches();
       if (name !== branch) {
@@ -566,7 +580,18 @@ ui['project-info'].addEventListener('keydown', event => {
     event.preventDefault();
   }
 });
-ui.refresh.addEventListener('click', () => projectOperation(loadProject));
+function refreshProject() {
+  return projectOperation(async current => {
+    ui.refresh.setAttribute('aria-busy', 'true');
+    try {
+      applyState(await api(`/${current.id}/refresh`, 'POST'));
+    } finally {
+      ui.refresh.removeAttribute('aria-busy');
+    }
+  });
+}
+
+ui.refresh.addEventListener('click', refreshProject);
 ui['sync-changes'].addEventListener('click', async () => {
   const button = ui['sync-changes'];
   if (busy || !state?.branch) return;
@@ -665,8 +690,11 @@ ui['project-form'].addEventListener('submit', async event => {
 
 enableSidebarResize(ui.workspace, ui['sidebar-resizer']);
 applyState(undefined);
-api('').then(items => {
+api('').then(async items => {
   projects = items;
   const saved = localStorage.getItem('ddgit-project');
-  chooseProject(projects.find(item => item.id === saved)?.id || projects[0]?.id);
+  const loading = chooseProject(projects.find(item => item.id === saved)?.id || projects[0]?.id);
+  const request = projectRequest;
+  await loading;
+  if (request === projectRequest && state) await refreshProject();
 }).catch(error => showNotice(error.message));

@@ -85,15 +85,15 @@ function splitNull(value) {
 async function branchOptions(project) {
   const [current, refs] = await Promise.all([
     git(project, ['branch', '--show-current']),
-    git(project, ['for-each-ref', '--format=%(refname:lstrip=2)%00%(objectname:short)%00%(authorname)%00%(subject)', 'refs/heads/']),
+    git(project, ['for-each-ref', '--format=%(refname:lstrip=2)%00%(objectname:short)%00%(authorname)%00%(subject)%00%(committerdate:iso-strict)', 'refs/heads/']),
   ]);
   const branch = current.trim();
   const branches = refs.split(/\r?\n/).filter(Boolean).map(record => {
-    const [name, revision, author, commitSubject] = record.split('\0');
-    return { name, revision, author, commitSubject };
+    const [name, revision, author, commitSubject, commitTime] = record.split('\0');
+    return { name, revision, author, commitSubject, commitTime };
   });
   if (branch && !branches.some(option => option.name === branch)) {
-    branches.unshift({ name: branch, revision: '', author: '', commitSubject: '' });
+    branches.unshift({ name: branch, revision: '', author: '', commitSubject: '', commitTime: '' });
   }
   return { branch, branches };
 }
@@ -362,7 +362,7 @@ async function api(request, url) {
       return project;
     }
   }
-  const match = /^\/api\/projects\/([\w-]+)(?:\/(state|branches|file|diff|switch|terminal|folder|stage|commit|sync))?$/.exec(url.pathname);
+  const match = /^\/api\/projects\/([\w-]+)(?:\/(state|branches|file|diff|switch|terminal|folder|stage|commit|sync|refresh))?$/.exec(url.pathname);
   if (!match) throw new RequestError(404, '接口不存在。');
   const [, id, action] = match;
   const project = projects.find(item => item.id === id);
@@ -379,8 +379,8 @@ async function api(request, url) {
   }
   if (method === 'POST' && action === 'terminal') return openTerminal(project);
   if (method === 'POST' && action === 'folder') return openFolder(project);
-  if (method === 'POST' && ['switch', 'stage', 'commit', 'sync'].includes(action)) {
-    const body = await readBody(request);
+  if (method === 'POST' && ['switch', 'stage', 'commit', 'sync', 'refresh'].includes(action)) {
+    const body = action === 'refresh' ? null : await readBody(request);
     if (writingRepositories.has(project.root)) throw new RequestError(409, '项目正在执行另一项 Git 操作。');
     writingRepositories.add(project.root);
     try {
@@ -398,6 +398,8 @@ async function api(request, url) {
           relativeFile(project.root, file);
           await git(project, ['add', '--', file]);
         }
+      } else if (action === 'refresh') {
+        await git(project, ['fetch', '--all', '--no-recurse-submodules'], { timeout: 60000 });
       } else if (action === 'sync') {
         await syncBranch(project, body.branch);
       } else {
