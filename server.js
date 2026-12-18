@@ -463,7 +463,17 @@ async function main() {
     if (error.code !== 'ENOENT') throw error;
     projects = [];
   }
-  server.listen(port, '127.0.0.1', () => console.log(`DDGit 已启动：http://127.0.0.1:${server.address().port}`));
+  server.listen(port, '127.0.0.1', () => {
+    const url = `http://localhost:${server.address().port}`;
+    console.log(`DDGit 已启动：${url}`);
+    if (process.platform !== 'win32' || process.argv.slice(2).includes('--no-browser')) return;
+    const cmd = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+    execFile(cmd, ['/d', '/c', `start "" "${url}"`], {
+      windowsHide: true, windowsVerbatimArguments: true, timeout: 10000,
+    }, error => {
+      if (error) console.warn(`无法自动打开浏览器，请手动访问 ${url}`);
+    });
+  });
 }
 
 main().catch(error => {
