@@ -17,6 +17,8 @@ const maxPreview = 1024 * 1024;
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/highlight.js', ['highlight.js', 'text/javascript; charset=utf-8']],
+  ['/highlight.js', ['highlight.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
 

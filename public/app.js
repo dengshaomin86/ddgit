@@ -442,14 +442,17 @@ function emptyView() {
   return empty;
 }
 
-function codeView(content, patch = false) {
+function codeView(content, { patch = false, file = '' } = {}) {
   const pre = element('pre', `code ${patch ? 'patch' : 'plain'}`);
   const lines = content.split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
   const visible = lines.slice(0, 10000);
   const fragment = document.createDocumentFragment();
+  const highlight = patch ? null : createPreviewHighlighter(file);
   for (const [index, line] of visible.entries()) {
-    const row = element('span', 'code-line', line);
+    const row = element('span', 'code-line');
+    if (highlight) highlight(line, row);
+    else row.textContent = line;
     if (!patch) row.dataset.line = index + 1;
     else if (line.startsWith('@@')) row.classList.add('hunk');
     else if (line.startsWith('+') && !line.startsWith('+++ ')) row.classList.add('insert');
@@ -466,7 +469,7 @@ function codeView(content, patch = false) {
 function diffView({ staged, unstaged }) {
   const fragment = document.createDocumentFragment();
   for (const [title, patch] of [['已暂存', staged], ['未暂存', unstaged]]) {
-    if (patch) fragment.append(element('h3', 'diff-heading', title), codeView(patch, true));
+    if (patch) fragment.append(element('h3', 'diff-heading', title), codeView(patch, { patch: true }));
   }
   if (!fragment.childNodes.length) fragment.append(element('p', 'message', '此文件没有待提交的改动。'));
   return fragment;
@@ -491,7 +494,7 @@ async function renderViewer() {
     if (request !== fileRequest) return;
     if (endpoint === 'diff') ui.viewer.replaceChildren(diffView(result));
     else if (result.binary) ui.viewer.replaceChildren(element('p', 'message', `无法预览此文件的文本内容（${result.size} 字节）。`));
-    else ui.viewer.replaceChildren(result.content ? codeView(result.content) : element('p', 'message', '空文件'));
+    else ui.viewer.replaceChildren(result.content ? codeView(result.content, { file: selectedFile }) : element('p', 'message', '空文件'));
   } catch (error) {
     if (request === fileRequest) ui.viewer.replaceChildren(element('p', 'message', error.message));
   }

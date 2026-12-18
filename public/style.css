@@ -199,6 +199,13 @@ details[open] > summary::before { content: "▾"; }
 .code-line { display: block; min-height: 1.7em; padding-right: 14px; }
 .plain .code-line::before { content: attr(data-line); display: inline-block; width: 5ch; padding-right: 2ch; text-align: right; color: #7e89a2; user-select: none; }
 .patch .code-line { padding-left: 14px; }
+.syntax-keyword { color: #c7a8ff; }
+.syntax-string { color: #a4e0ae; }
+.syntax-number { color: #ffc595; }
+.syntax-comment { color: #9aa6bc; }
+.syntax-tag { color: #ffadaf; }
+.syntax-property { color: #9ddaf5; }
+.syntax-function { color: #f3d98d; }
 .insert { background: #19322e; color: #a4ecc9; }
 .delete { background: #3a242e; color: #ffabb6; }
 .hunk { background: #232940; color: #b2c5ff; }
